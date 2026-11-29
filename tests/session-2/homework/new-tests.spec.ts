@@ -123,7 +123,7 @@ test.describe('Session 2 homework · scenarios', () => {
     page.on('requestfinished', (req) => { if (isLookup(req.url())) lookupsInFlight--; });
     page.on('requestfailed', (req) => { if (isLookup(req.url())) lookupsInFlight--; });
 
-    const guest = { email: 'an.nguyen@example.com', firstName: 'An', lastName: 'Nguyen' };
+    const guest = { email: 'tram.pham@example.com', firstName: 'Tram', lastName: 'Pham' };
     const address = { street: 'Nguyen Hue', city: 'Ho Chi Minh City', state: 'Ho Chi Minh' };
     const proceed = page.getByRole('button', { name: 'Proceed to checkout' });
     const confirm = page.getByRole('button', { name: 'Confirm' });
