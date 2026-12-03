@@ -12,7 +12,7 @@ test.describe.fixme('broken suite · account', () => {
   test('customer can log in and sees their account page', async ({ page }) => {
     await page.goto('/auth/login');
     await page.getByLabel('Email address').fill('customer@practicesoftwaretesting.com');
-    await page.getByLabel('Password').fill('welcome01');
+    await page.getByLabel('Password *').fill('welcome01');
     await page.getByRole('button', { name: 'Login' }).click();
 
     expect(page.url()).toContain('/account');

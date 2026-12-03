@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 test('customer can log in', async ({ page }) => {
   await page.goto('/auth/login');
   await page.getByLabel('Email address').fill('customer@practicesoftwaretesting.com');
-  await page.getByLabel('Password').fill('welcome01');
+  await page.getByPlaceholder('Your password').fill('welcome01');
   await page.getByRole('button', { name: 'Login' }).click(); // ← key action
 
   await expect(page).toHaveURL(/./);

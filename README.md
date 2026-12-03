@@ -51,6 +51,8 @@ playwright-workshop/
     smoke.spec.ts          pre-work smoke test
     session-1/             in-class exercises (ex1–ex4) and homework for Session 1
     session-2/             broken suite (ex1–ex2), ex3, and homework for Session 2
+    session-3/             shop suite (ex1), page objects (ex2), data-driven (ex3)
+  pages/                   page objects (from Session 3)
   homework/session-N/      homework brief for each session: test cases + scoring
   prework/                 TypeScript exercises + auto-grader
   docs/review-checklist.md what reviewers look for (grows each session)
@@ -95,6 +97,13 @@ change it to `test`, fill in the steps, and run it.
 | 4 — Find the failure in the evidence | any failing ex3 test, run with `--trace on` |
 
 The Session 2 broken suite starts as `test.describe.fixme` so it doesn't break CI: change it to `test.describe` to run it.
+
+| Session 3 exercise | File |
+|---|---|
+| 1 — Find the order dependency | `tests/session-3/shop/` (starts as `test.describe.fixme`) |
+| 2 — Create page objects | `tests/session-3/ex2-page-objects.spec.ts` + `pages/login-page.ts`, `pages/product-page.ts` |
+| 3 — Make it data-driven | `tests/session-3/ex3-data-driven.spec.ts` + `tests/session-3/data/register-errors.json` |
+| 4 — Push and read CI | open a draft pull request with your changes and read the run |
 
 Fell behind? Ask the instructor — reference solutions are shared after the exercise, not before.
 

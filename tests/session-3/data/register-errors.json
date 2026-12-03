@@ -1,0 +1,8 @@
+[
+  {
+    "field": "email",
+    "value": "",
+    "errorTestId": "email-error",
+    "message": "Email is required"
+  }
+]
