@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import cases from './data/register-errors.json';
 
 // Session 3 · Exercise 3 — make it data-driven.
 //
@@ -14,28 +15,21 @@ import { test, expect } from '@playwright/test';
 //        for (const c of cases) { test(`register shows "${c.message}"`, async ({ page }) => { … }); }
 //   4. Every generated test needs a unique name: put the data in it.
 //   5. Add a fourth row of your own (explore /auth/register first) without touching the test code.
+//
+// Fourth row (step 5): typing letters into Phone shows "Only numbers are allowed."
+//
+// WHAT I SAW while exploring /auth/register: a password of exactly 6 characters ("abcdef") still shows
+// "Password must be minimal 6 characters long." — the rule says 6 is enough, so this looks like an off-by-one bug.
 
 test.describe('register form validation', () => {
-  test('empty email shows "Email is required"', async ({ page }) => {
-    await page.goto('/auth/register');
-    await page.getByTestId('register-submit').click();
+  for (const c of cases) {
+    // field and value make the name unique, even when two rows expect the same message
+    test(`register shows "${c.message}" when ${c.field} is "${c.value}"`, async ({ page }) => {
+      await page.goto('/auth/register');
+      await page.getByTestId(c.field).fill(c.value);
+      await page.getByTestId('register-submit').click();
 
-    await expect(page.getByTestId('email-error')).toContainText('Email is required');
-  });
-
-  test('badly formatted email shows "Email format is invalid"', async ({ page }) => {
-    await page.goto('/auth/register');
-    await page.getByTestId('email').fill('not-an-email');
-    await page.getByTestId('register-submit').click();
-
-    await expect(page.getByTestId('email-error')).toContainText('Email format is invalid');
-  });
-
-  test('short password shows the minimum length rule', async ({ page }) => {
-    await page.goto('/auth/register');
-    await page.getByTestId('password').fill('abc');
-    await page.getByTestId('register-submit').click();
-
-    await expect(page.getByTestId('password-error')).toContainText('Password must be minimal 6 characters long');
-  });
+      await expect(page.getByTestId(c.errorTestId)).toContainText(c.message);
+    });
+  }
 });

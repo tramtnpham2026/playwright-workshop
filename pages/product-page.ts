@@ -10,18 +10,20 @@ export class ProductPage {
   readonly toast: Locator;
 
   constructor(private readonly page: Page) {
-    // TODO: replace these placeholders with the real locators
-    this.name = page.getByTestId('TODO');
-    this.addToCart = page.getByTestId('TODO');
+    // the home page cards and the product page heading share the test id product-name
+    this.name = page.getByTestId('product-name');
+    this.addToCart = page.getByTestId('add-to-cart');
     this.toast = page.getByRole('alert');
   }
 
   async openFromHomePage(productName: string) {
-    // TODO: go to the home page and click the product card with this name
-    void productName;
+    await this.page.goto('/');
+    // exact name only: "Hammer" must not also match "Claw Hammer" or "Thor Hammer"
+    const exactName = new RegExp(`^\\s*${productName}\\s*$`);
+    await this.name.filter({ hasText: exactName }).click();
   }
 
   async addProductToCart() {
-    // TODO: click Add to cart
+    await this.addToCart.click();
   }
 }

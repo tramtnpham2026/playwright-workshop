@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { LoginPage } from '../../pages/login-page';
+import { ProductPage } from '../../pages/product-page';
 
 // Session 3 · Exercise 2 — create page objects.
 //
@@ -15,39 +17,38 @@ import { test, expect } from '@playwright/test';
 
 test.describe('page objects', () => {
   test('customer can log in and sees their account page', async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.getByLabel('Email address').fill('customer@practicesoftwaretesting.com');
-    await page.getByPlaceholder('Your password').fill('welcome01');
-    await page.getByRole('button', { name: 'Login' }).click();
+    const loginPage = new LoginPage(page);
+    await loginPage.goto();
+    await loginPage.login('customer@practicesoftwaretesting.com', 'welcome01');
 
     await expect(page).toHaveURL(/\/account$/);
+    // the account page has no page object, so this locator stays in the test
     await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible();
   });
 
   // Uses an email that doesn't exist on purpose: Toolshop locks a real account after
   // too many failed logins, and the whole cohort shares these accounts.
   test('unknown account shows an error and stays on the login page', async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.getByLabel('Email address').fill('nobody@example.com');
-    await page.getByPlaceholder('Your password').fill('not-the-password');
-    await page.getByRole('button', { name: 'Login' }).click();
+    const loginPage = new LoginPage(page);
+    await loginPage.goto();
+    await loginPage.login('nobody@example.com', 'not-the-password');
 
-    await expect(page.getByTestId('login-error')).toContainText('Invalid email or password');
+    await expect(loginPage.error).toContainText('Invalid email or password');
     await expect(page).toHaveURL(/\/auth\/login$/);
   });
 
   test('logged-in customer can add a product to the cart', async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.getByLabel('Email address').fill('customer2@practicesoftwaretesting.com');
-    await page.getByPlaceholder('Your password').fill('welcome01');
-    await page.getByRole('button', { name: 'Login' }).click();
+    const loginPage = new LoginPage(page);
+    const productPage = new ProductPage(page);
+
+    await loginPage.goto();
+    await loginPage.login('customer2@practicesoftwaretesting.com', 'welcome01');
     await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible();
 
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: 'Thor Hammer' }).click();
-    await expect(page.getByTestId('product-name')).toHaveText('Thor Hammer');
-    await page.getByTestId('add-to-cart').click();
+    await productPage.openFromHomePage('Thor Hammer');
+    await expect(productPage.name).toHaveText('Thor Hammer');
+    await productPage.addProductToCart();
 
-    await expect(page.getByRole('alert')).toContainText('Product added to shopping cart.');
+    await expect(productPage.toast).toContainText('Product added to shopping cart.');
   });
 });

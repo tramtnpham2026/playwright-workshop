@@ -4,5 +4,23 @@
     "value": "",
     "errorTestId": "email-error",
     "message": "Email is required"
+  },
+  {
+    "field": "email",
+    "value": "not-an-email",
+    "errorTestId": "email-error",
+    "message": "Email format is invalid"
+  },
+  {
+    "field": "password",
+    "value": "abc",
+    "errorTestId": "password-error",
+    "message": "Password must be minimal 6 characters long"
+  },
+  {
+    "field": "phone",
+    "value": "abc",
+    "errorTestId": "phone-error",
+    "message": "Only numbers are allowed."
   }
 ]

@@ -9,23 +9,24 @@ export class LoginPage {
   readonly email: Locator;
   readonly password: Locator;
   readonly submit: Locator;
+  readonly error: Locator;
 
   constructor(private readonly page: Page) {
-    // TODO: replace these placeholders with the real locators (labels first, see the locator ladder).
-    //       Watch out: getByLabel('Password') also matches the "Forgot your Password?" link.
-    //       When a label is ambiguous, go one rung down the ladder.
-    this.email = page.getByLabel('TODO');
-    this.password = page.getByPlaceholder('TODO');
-    this.submit = page.getByRole('button', { name: 'TODO' });
+    this.email = page.getByLabel('Email address');
+    // getByLabel('Password') also matches the "Forgot your Password?" link, so one rung down: the placeholder
+    this.password = page.getByPlaceholder('Your password');
+    this.submit = page.getByRole('button', { name: 'Login' });
+    // the message shown when the email or password is wrong
+    this.error = page.getByTestId('login-error');
   }
 
   async goto() {
-    // TODO: open the login page
+    await this.page.goto('/auth/login');
   }
 
   async login(email: string, password: string) {
-    // TODO: fill in both fields and submit
-    void email;
-    void password;
+    await this.email.fill(email);
+    await this.password.fill(password);
+    await this.submit.click();
   }
 }
