@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { ProductPage } from '../../../../pages/product-page';
 
 // Session 2 homework — broken suite. Read homework/session-2/README.md first.
 // Change test.describe.fixme to test.describe, then make every test pass reliably.
 // A test can have MORE THAN ONE problem. Fix them all, with one CAUSE comment per problem.
+// Session 3 Part A: the locators now live in pages/product-page.ts.
 
 // let page: Page;
 
@@ -47,32 +49,35 @@ import { test, expect } from '@playwright/test';
 // CAUSE: shared state — a page created in beforeAll was shared between tests, so "the open product can be added" only worked if "opening Claw Hammer" ran just before it in the same worker (fails with --shuffle, after a retry or a failure); each test now uses its own page fixture and opens the product itself
 test.describe('homework · product', () => {
   test('Thor Hammer can be added to the cart from its product page', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: /^\s*Thor Hammer\s*$/ }).click();
-    await expect(page.getByTestId('product-name')).toHaveText('Thor Hammer');
-    await expect(page.getByTestId('unit-price')).toHaveText('11.14');
+    const productPage = new ProductPage(page);
 
-    await page.getByTestId('add-to-cart').click();
+    await productPage.openFromHomePage('Thor Hammer');
+    await expect(productPage.name).toHaveText('Thor Hammer');
+    await expect(productPage.unitPrice).toHaveText('11.14');
 
-    await expect(page.getByRole('alert').filter({ hasText: 'Product added to shopping cart.' })).toHaveCount(1);
-    await expect(page.getByTestId('cart-quantity')).toHaveText('1');
+    await productPage.addProductToCart();
+
+    await expect(productPage.message('Product added to shopping cart.')).toHaveCount(1);
+    await expect(productPage.header.cartQuantity).toHaveText('1');
   });
 
   test('opening Claw Hammer shows its product page', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: /^\s*Claw Hammer\s*$/ }).click();
+    const productPage = new ProductPage(page);
 
-    await expect(page.getByTestId('product-name')).toHaveText('Claw Hammer');
+    await productPage.openFromHomePage('Claw Hammer');
+
+    await expect(productPage.name).toHaveText('Claw Hammer');
   });
 
   test('the open product can be added to the cart', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: /^\s*Claw Hammer\s*$/ }).click();
-    await expect(page.getByTestId('product-name')).toHaveText('Claw Hammer');
+    const productPage = new ProductPage(page);
 
-    await page.getByTestId('add-to-cart').click();
+    await productPage.openFromHomePage('Claw Hammer');
+    await expect(productPage.name).toHaveText('Claw Hammer');
 
-    await expect(page.getByRole('alert').filter({ hasText: 'Product added to shopping cart.' })).toHaveCount(1);
-    await expect(page.getByTestId('cart-quantity')).toHaveText('1');
+    await productPage.addProductToCart();
+
+    await expect(productPage.message('Product added to shopping cart.')).toHaveCount(1);
+    await expect(productPage.header.cartQuantity).toHaveText('1');
   });
 });

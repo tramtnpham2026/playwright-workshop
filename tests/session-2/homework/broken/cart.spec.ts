@@ -1,17 +1,12 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { CartPage } from '../../../../pages/cart-page';
+import { ProductPage } from '../../../../pages/product-page';
 
 // Session 2 homework — broken suite. Read homework/session-2/README.md first.
 // Change test.describe.fixme to test.describe, then make every test pass reliably.
 // A test can have MORE THAN ONE problem. Fix them all, with one CAUSE comment per problem.
-
-const CART_URL = /\/api\/carts\/[^/]+$/;
-
-/** Clicks "Add to cart" and waits until the API has added the item (POST /api/carts/{id}). */
-async function addToCart(page: Page) {
-  const added = page.waitForResponse((res) => res.request().method() === 'POST' && CART_URL.test(res.url()));
-  await page.getByTestId('add-to-cart').click();
-  await added;
-}
+// Session 3 Part A: the locators now live in page objects (pages/). The waits for the cart API moved into
+// ProductPage.addProductToCart(), Header.openCart() and CartPage.removeProduct().
 
 test.describe('homework · cart', () => {
   //  test('removing a product updates the cart total', async ({ page }) => {
@@ -40,32 +35,26 @@ test.describe('homework · cart', () => {
   test('removing a product updates the cart total', async ({ page }) => {
     // a long flow (2 products, cart, remove) against a slow shared server can take more than 30 s
     test.slow();
+    const productPage = new ProductPage(page);
+    const cartPage = new CartPage(page);
 
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: 'Combination Pliers' }).click();
-    await addToCart(page);
-    await expect(page.getByRole('alert')).toContainText('Product added to shopping cart');
-    await expect(page.getByTestId('cart-quantity')).toHaveText('1');
+    await productPage.openFromHomePage('Combination Pliers');
+    await productPage.addProductToCart();
+    await expect(productPage.message('Product added to shopping cart')).toBeVisible();
+    await expect(productPage.header.cartQuantity).toHaveText('1');
 
-    await page.goto('/');
-    await page.getByTestId('product-name').filter({ hasText: /^\s*Claw Hammer\s*$/ }).click();
-    await addToCart(page);
-    await expect(page.getByRole('alert')).toContainText('Product added to shopping cart');
-    await expect(page.getByTestId('cart-quantity')).toHaveText('2');
+    await productPage.openFromHomePage('Claw Hammer');
+    await productPage.addProductToCart();
+    await expect(productPage.message('Product added to shopping cart')).toBeVisible();
+    await expect(productPage.header.cartQuantity).toHaveText('2');
 
-    const cartLoaded = page.waitForResponse((res) => res.request().method() === 'GET' && CART_URL.test(res.url()));
-    await page.getByTestId('nav-cart').click();
-    await cartLoaded;
-    await expect(page.getByTestId('product-title')).toHaveCount(2);
+    await productPage.header.openCart();
+    await expect(cartPage.productTitles).toHaveCount(2);
 
-    // only a GET *requested* after the click is the re-fetch with the product removed
-    const refetch = page.waitForRequest((req) => req.method() === 'GET' && CART_URL.test(req.url()));
-    // the remove button has no accessible name, so it is found inside its row
-    await page.getByRole('row').filter({ hasText: 'Claw Hammer' }).locator('a.btn-danger').click();
-    await (await refetch).response();
+    await cartPage.removeProduct('Claw Hammer');
 
-    await expect(page.getByTestId('product-title')).toHaveText(['Combination Pliers']);
-    await expect(page.getByTestId('cart-total')).toHaveText('$14.15');
-    await expect(page.getByTestId('cart-quantity')).toHaveText('1');
+    await expect(cartPage.productTitles).toHaveText(['Combination Pliers']);
+    await expect(cartPage.total).toHaveText('$14.15');
+    await expect(cartPage.header.cartQuantity).toHaveText('1');
   });
 });

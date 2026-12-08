@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { Header } from './components/header';
 
 // Session 3 · Exercise 2 — page object for the login page (/auth/login).
 // Fill in the TODOs, then use this class in tests/session-3/ex2-page-objects.spec.ts.
@@ -6,12 +7,16 @@ import type { Locator, Page } from '@playwright/test';
 // Assertions stay in the tests, not in the page object.
 
 export class LoginPage {
+  readonly header: Header;
+  readonly title: Locator;
   readonly email: Locator;
   readonly password: Locator;
   readonly submit: Locator;
   readonly error: Locator;
 
   constructor(private readonly page: Page) {
+    this.header = new Header(page);
+    this.title = page.getByRole('heading', { name: 'Login' });
     this.email = page.getByLabel('Email address');
     // getByLabel('Password') also matches the "Forgot your Password?" link, so one rung down: the placeholder
     this.password = page.getByPlaceholder('Your password');
