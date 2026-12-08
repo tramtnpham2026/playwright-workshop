@@ -10,7 +10,9 @@ test.describe('A timing flake and its fix', () => {
     await openClawHammer(page);
 
     await page.getByTestId('add-to-cart').click();
+    // Deliberately flaky demo: reads the badge once to show the problem the next test fixes.
     const qty = await page.getByTestId('cart-quantity').textContent();
+    // eslint-disable-next-line playwright/prefer-web-first-assertions
     expect(qty).toBe('1');
   });
 

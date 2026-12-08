@@ -1,0 +1,8 @@
+[
+  { "language": "German", "code": "DE", "home": "Start", "categories": "Kategorien", "contact": "Kontakt", "signIn": "Einloggen" },
+  { "language": "Greek", "code": "EL", "home": "Αρχική", "categories": "Κατηγορίες", "contact": "Επικοινωνία", "signIn": "Σύνδεση" },
+  { "language": "Spanish", "code": "ES", "home": "Inicio", "categories": "Categorías", "contact": "Contacto", "signIn": "Iniciar sesión" },
+  { "language": "French", "code": "FR", "home": "Accueil", "categories": "Catégories", "contact": "Contact", "signIn": "Se connecter" },
+  { "language": "Dutch", "code": "NL", "home": "Home", "categories": "Categorieën", "contact": "Contact", "signIn": "Inloggen" },
+  { "language": "Turkish", "code": "TR", "home": "Anasayfa", "categories": "Kategoriler", "contact": "İletişim", "signIn": "Giriş Yap" }
+]

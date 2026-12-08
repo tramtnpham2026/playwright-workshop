@@ -1,30 +1,12 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { CartPage } from '../../../pages/cart-page';
+import { CheckoutPage } from '../../../pages/checkout-page';
+import { HomePage } from '../../../pages/home-page';
+import { ProductPage } from '../../../pages/product-page';
 
 // Session 2 homework — part 2: three longer scenarios. Test cases are in homework/session-2/README.md.
 // Change test.fixme to test, then write the steps. Check each expected result right after its step.
-
-const CART_URL = /\/api\/carts\/[^/]+$/;
-
-/** Opens a product from the home page by clicking its exact name, like a user would. */
-async function openProduct(page: Page, name: string) {
-  await page.goto('/');
-  await page.getByTestId('product-name').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) }).click();
-  await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
-}
-
-/** Clicks "Add to cart" and waits until the API has added the item (the course server is sometimes slow). */
-async function addToCart(page: Page) {
-  const added = page.waitForResponse((res) => res.request().method() === 'POST' && CART_URL.test(res.url()));
-  await page.getByTestId('add-to-cart').click();
-  await added;
-}
-
-/** Types a new quantity for one cart line and leaves the field, which sends the update. */
-async function changeQuantity(page: Page, product: string, quantity: string) {
-  const field = page.getByRole('spinbutton', { name: `Quantity for ${product}` });
-  await field.fill(quantity);
-  await field.press('Tab');
-}
+// Session 3 Part A: the locators and the waits for the slow course server now live in page objects (pages/).
 
 test.describe('Session 2 homework · scenarios', () => {
   test('TC-05 cart quantities, a per-product limit and totals', async ({ page }) => {
@@ -48,51 +30,49 @@ test.describe('Session 2 homework · scenarios', () => {
 
     // two products, the cart and a reload against a slow shared server can take more than 30 s
     test.slow();
-
-    const slipRow = page.getByRole('row').filter({ hasText: 'Slip Joint Pliers' });
-    const thorRow = page.getByRole('row').filter({ hasText: 'Thor Hammer' });
+    const productPage = new ProductPage(page);
+    const cartPage = new CartPage(page);
+    const header = productPage.header;
 
     // 1. Slip Joint Pliers × 2
-    await openProduct(page, 'Slip Joint Pliers');
-    await page.getByRole('spinbutton', { name: 'Quantity' }).fill('2');
-    await addToCart(page);
-    await expect(page.getByRole('alert').filter({ hasText: 'Product added to shopping cart.' })).toBeVisible();
-    await expect(page.getByTestId('cart-quantity')).toHaveText('2');
+    await productPage.openFromHomePage('Slip Joint Pliers');
+    await expect(productPage.name).toHaveText('Slip Joint Pliers');
+    await productPage.setQuantity('2');
+    await productPage.addProductToCart();
+    await expect(productPage.message('Product added to shopping cart.')).toBeVisible();
+    await expect(header.cartQuantity).toHaveText('2');
 
     // 2. Thor Hammer × 1
-    await openProduct(page, 'Thor Hammer');
-    await addToCart(page);
-    await expect(page.getByTestId('cart-quantity')).toHaveText('3');
+    await productPage.openFromHomePage('Thor Hammer');
+    await expect(productPage.name).toHaveText('Thor Hammer');
+    await productPage.addProductToCart();
+    await expect(header.cartQuantity).toHaveText('3');
 
     // 3. open the cart from the header
-    const cartLoaded = page.waitForResponse((res) => res.request().method() === 'GET' && CART_URL.test(res.url()));
-    await page.getByTestId('nav-cart').click();
-    await cartLoaded;
-    await expect(slipRow.getByTestId('line-price')).toHaveText('$18.34');
-    await expect(thorRow.getByTestId('line-price')).toHaveText('$11.14');
-    await expect(page.getByTestId('cart-total')).toHaveText('$29.48');
+    await header.openCart();
+    await expect(cartPage.linePrice('Slip Joint Pliers')).toHaveText('$18.34');
+    await expect(cartPage.linePrice('Thor Hammer')).toHaveText('$11.14');
+    await expect(cartPage.total).toHaveText('$29.48');
 
     // 4. Slip Joint Pliers → 4
-    await changeQuantity(page, 'Slip Joint Pliers', '4');
-    await expect(page.getByRole('alert').filter({ hasText: 'Product quantity updated.' })).toBeVisible();
-    await expect(slipRow.getByTestId('line-price')).toHaveText('$36.68');
-    await expect(page.getByTestId('cart-total')).toHaveText('$47.82');
-    await expect(page.getByTestId('cart-quantity')).toHaveText('5');
+    await cartPage.changeQuantity('Slip Joint Pliers', '4');
+    await expect(cartPage.message('Product quantity updated.')).toBeVisible();
+    await expect(cartPage.linePrice('Slip Joint Pliers')).toHaveText('$36.68');
+    await expect(cartPage.total).toHaveText('$47.82');
+    await expect(header.cartQuantity).toHaveText('5');
 
-    // 5. Thor Hammer → 2 is refused (the step 4 message may still be on screen, so filter by text)
-    await changeQuantity(page, 'Thor Hammer', '2');
-    await expect(page.getByRole('alert').filter({ hasText: 'You can only have one Thor Hammer in the cart.' })).toBeVisible();
+    // 5. Thor Hammer → 2 is refused (the step 4 message may still be on screen, so it is found by its text)
+    await cartPage.changeQuantity('Thor Hammer', '2');
+    await expect(cartPage.message('You can only have one Thor Hammer in the cart.')).toBeVisible();
     // the stale screen described above: the field still says 2, the cart total did not change
-    await expect(thorRow.getByRole('spinbutton')).toHaveValue('2');
-    await expect(page.getByTestId('cart-total')).toHaveText('$47.82');
+    await expect(cartPage.quantityFor('Thor Hammer')).toHaveValue('2');
+    await expect(cartPage.total).toHaveText('$47.82');
 
     // 6. reload: what the shop actually saved
-    const reloaded = page.waitForResponse((res) => res.request().method() === 'GET' && CART_URL.test(res.url()));
-    await page.reload();
-    await reloaded;
-    await expect(thorRow.getByRole('spinbutton')).toHaveValue('1');
-    await expect(thorRow.getByTestId('line-price')).toHaveText('$11.14');
-    await expect(page.getByTestId('cart-total')).toHaveText('$47.82');
+    await cartPage.reload();
+    await expect(cartPage.quantityFor('Thor Hammer')).toHaveValue('1');
+    await expect(cartPage.linePrice('Thor Hammer')).toHaveText('$11.14');
+    await expect(cartPage.total).toHaveText('$47.82');
   });
 
   test('TC-06 a guest can check out up to the payment step with the address they typed', async ({ page }) => {
@@ -111,69 +91,53 @@ test.describe('Session 2 homework · scenarios', () => {
     // WHAT I SAW in step 4: after Postal code and House number are entered, the page looks the address up
     // (GET /api/postcode-lookup, sent twice) and about half a second later fills Street, City and State by itself
     // with made-up data ("Dicki Forks", "Kassulkehaven", "Hawaii"). Anything typed into those fields before the
-    // lookup returns is overwritten. So the test waits until the lookup has finished, then types the address.
+    // lookup returns is overwritten. So CheckoutPage.fillBillingAddress() waits until the lookup has finished,
+    // then types the address.
 
     // cart, sign-in, address and payment against a slow shared server can take more than 30 s
     test.slow();
-
-    // count the address lookups still in flight, to know when the page has finished filling in the address
-    const isLookup = (url: string) => url.includes('/api/postcode-lookup');
-    let lookupsInFlight = 0;
-    page.on('request', (req) => { if (isLookup(req.url())) lookupsInFlight++; });
-    page.on('requestfinished', (req) => { if (isLookup(req.url())) lookupsInFlight--; });
-    page.on('requestfailed', (req) => { if (isLookup(req.url())) lookupsInFlight--; });
+    const productPage = new ProductPage(page);
+    const cartPage = new CartPage(page);
+    const checkoutPage = new CheckoutPage(page);
 
     const guest = { email: 'tram.pham@example.com', firstName: 'Tram', lastName: 'Pham' };
-    const address = { street: 'Nguyen Hue', city: 'Ho Chi Minh City', state: 'Ho Chi Minh' };
-    const proceed = page.getByRole('button', { name: 'Proceed to checkout' });
-    const confirm = page.getByRole('button', { name: 'Confirm' });
-    const street = page.getByRole('textbox', { name: 'Street' });
-    const city = page.getByRole('textbox', { name: 'City' });
-    const state = page.getByRole('textbox', { name: 'State' });
+    const address = {
+      country: 'Viet Nam',
+      postalCode: '700000',
+      houseNumber: '12',
+      street: 'Nguyen Hue',
+      city: 'Ho Chi Minh City',
+      state: 'Ho Chi Minh',
+    };
 
     // 1. Combination Pliers in the cart, then Proceed to checkout
-    await openProduct(page, 'Combination Pliers');
-    await addToCart(page);
-    await expect(page.getByTestId('cart-quantity')).toHaveText('1');
-    const cartLoaded = page.waitForResponse((res) => res.request().method() === 'GET' && CART_URL.test(res.url()));
-    await page.getByTestId('nav-cart').click();
-    await cartLoaded;
-    await expect(page.getByTestId('product-title')).toHaveText(['Combination Pliers']);
-    await proceed.click();
+    await productPage.openFromHomePage('Combination Pliers');
+    await expect(productPage.name).toHaveText('Combination Pliers');
+    await productPage.addProductToCart();
+    await expect(productPage.header.cartQuantity).toHaveText('1');
+    await productPage.header.openCart();
+    await expect(cartPage.productTitles).toHaveText(['Combination Pliers']);
+    await cartPage.proceedToCheckout();
 
     // 2. continue as guest (the Sign in tab is open by default)
-    await page.getByRole('tab', { name: 'Continue as Guest' }).click();
-    const guestForm = page.getByRole('tabpanel');
-    await guestForm.getByRole('textbox', { name: 'Email address' }).fill(guest.email);
-    await guestForm.getByRole('textbox', { name: 'First name' }).fill(guest.firstName);
-    await guestForm.getByRole('textbox', { name: 'Last name' }).fill(guest.lastName);
-    await guestForm.getByRole('button', { name: 'Continue as Guest' }).click();
-    await expect(page.getByText(`Continuing as guest: ${guest.firstName} ${guest.lastName} (${guest.email})`)).toBeVisible();
+    await checkoutPage.continueAsGuest(guest);
+    await expect(checkoutPage.guestConfirmation(guest)).toBeVisible();
 
     // 3. Proceed to checkout → billing address
-    await proceed.click();
-    await expect(page.getByRole('heading', { name: 'Billing Address' })).toBeVisible();
+    await checkoutPage.proceedToNextStep();
+    await expect(checkoutPage.billingAddressHeading).toBeVisible();
 
-    // 4. billing address — let the automatic lookup finish before typing street, city and state
-    await page.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Viet Nam' });
-    await page.getByRole('textbox', { name: 'Postal code' }).fill('700000');
-    const houseNumber = page.getByRole('textbox', { name: 'House number' });
-    await houseNumber.fill('12');
-    await houseNumber.press('Tab'); // leaving the field also starts a lookup — let it start now, not while we type
-    await expect(street).not.toHaveValue(''); // the lookup has filled in its own street
-    await expect.poll(() => lookupsInFlight).toBe(0); // and no other lookup can overwrite what we type next
-    await street.fill(address.street);
-    await city.fill(address.city);
-    await state.fill(address.state);
-    await expect(street).toHaveValue(address.street);
-    await expect(city).toHaveValue(address.city);
-    await expect(state).toHaveValue(address.state);
-    await expect(proceed).toBeEnabled();
+    // 4. billing address — fillBillingAddress lets the automatic lookup finish before typing street, city and state
+    await checkoutPage.fillBillingAddress(address);
+    await expect(checkoutPage.street).toHaveValue(address.street);
+    await expect(checkoutPage.city).toHaveValue(address.city);
+    await expect(checkoutPage.state).toHaveValue(address.state);
+    await expect(checkoutPage.proceed).toBeEnabled();
 
     // 5. Proceed to checkout → payment
-    await proceed.click();
-    await expect(page.getByRole('heading', { name: 'Payment' })).toBeVisible();
-    await expect(confirm).toBeDisabled();
+    await checkoutPage.proceedToNextStep();
+    await expect(checkoutPage.paymentHeading).toBeVisible();
+    await expect(checkoutPage.confirm).toBeDisabled();
 
     // 6. Bank Transfer
     // DIFFERENT FROM THE TEST CASE: the brief expects Confirm to be enabled as soon as Bank Transfer is chosen.
@@ -181,18 +145,17 @@ test.describe('Session 2 homework · scenarios', () => {
     // empty, in others it stays disabled until Bank Name, Account Name and Account Number are all filled in
     // (same steps, same screen; seen both ways in 20 runs). Neither state is reliable, so the test checks
     // that the bank fields appear and that Confirm is enabled once they are filled in — true in every run.
-    await page.getByTestId('payment-method').selectOption({ label: 'Bank Transfer' });
-    const bankName = page.getByRole('textbox', { name: 'Bank Name' });
-    const accountName = page.getByRole('textbox', { name: 'Account Name' });
-    const accountNumber = page.getByRole('textbox', { name: 'Account Number' });
-    await expect(bankName).toBeVisible();
-    await expect(accountName).toBeVisible();
-    await expect(accountNumber).toBeVisible();
+    await checkoutPage.choosePaymentMethod('Bank Transfer');
+    await expect(checkoutPage.bankName).toBeVisible();
+    await expect(checkoutPage.accountName).toBeVisible();
+    await expect(checkoutPage.accountNumber).toBeVisible();
 
-    await bankName.fill('Vietcombank');
-    await accountName.fill(`${guest.firstName} ${guest.lastName}`);
-    await accountNumber.fill('1234567890');
-    await expect(confirm).toBeEnabled();
+    await checkoutPage.fillBankDetails({
+      bankName: 'Vietcombank',
+      accountName: `${guest.firstName} ${guest.lastName}`,
+      accountNumber: '1234567890',
+    });
+    await expect(checkoutPage.confirm).toBeEnabled();
   });
 
   test('TC-07 widening and narrowing the price range changes which products are listed', async ({ page }) => {
@@ -209,56 +172,29 @@ test.describe('Session 2 homework · scenarios', () => {
     // WHAT I SAW in step 4: every move of a price handle reloads the product list (one /api/products request per
     // key press). Moving the minimum from 1 to 101 one step at a time sends 100 requests; the answers come back
     // out of order, so the list jumps around (5, 4, 3 products...) and once was still wrong after 15 seconds.
-    // So the handles are moved with the keyboard in big steps (End, PageUp = +20) — which does not depend on where
-    // the slider is on screen — and the test waits for each reload before the next key press.
+    // So HomePage moves the handles with the keyboard in big steps (End, PageUp = +20) — which does not depend on
+    // where the slider is on screen — and waits for the reload that matches each change before the next one.
 
-    const names = page.getByTestId('product-name');
-    // one card per product: checking name and price of every card in one assertion means both come from the same list
-    const cards = page.locator('a').filter({ has: names });
+    const homePage = new HomePage(page);
+    // checking name and price of every card in one assertion means both come from the same list
     const card = (name: string, price: string) => new RegExp(`${name}[\\s\\S]*\\${price}`);
-    const minHandle = page.getByRole('slider', { name: 'ngx-slider', exact: true });
-    const maxHandle = page.getByRole('slider', { name: 'ngx-slider-max' });
-
-    // The list is loaded with QUERY /api/products and the filter in the body, e.g.
-    // {"page":"0","sort":"price,desc","between":"price,1,200","by_category":"<id>,<id>"}
-    type ProductQuery = { between?: string; sort?: string; by_category?: string };
-    const isProductList = (url: string) => /\/api\/products(\?|$)/.test(url);
-
-    /**
-     * Runs a filter/sort action and waits for the list reload that matches the new filter — not just any reload:
-     * the page may still be waiting for an earlier one (e.g. the first load of the home page), and taking that one
-     * for ours would let the real answer arrive later and change the list under the next step.
-     */
-    async function andWaitForList(action: () => Promise<unknown>, matches: (query: ProductQuery) => boolean) {
-      const reloaded = page.waitForResponse(
-        (res) => isProductList(res.url()) && matches(JSON.parse(res.request().postData() ?? '{}') as ProductQuery),
-      );
-      await action();
-      await reloaded;
-    }
-    const categories = (q: ProductQuery) => String(q.by_category ?? '').split(',').filter(Boolean).length;
 
     // 1. Sander + Workbench, default price range 1–100
     // (ticking Workbench does not change the list — no workbench costs under 100 — so the list alone
-    // cannot tell whether its reload has finished; wait for the reload itself)
-    const firstLoad = page.waitForResponse((res) => isProductList(res.url()));
-    await page.goto('/');
-    await firstLoad;
-    await andWaitForList(() => page.getByRole('checkbox', { name: 'Sander', exact: true }).check(), (q) => categories(q) === 1);
-    await andWaitForList(() => page.getByRole('checkbox', { name: 'Workbench', exact: true }).check(), (q) => categories(q) === 2);
-    await expect(names).toHaveText(['Sheet Sander', 'Belt Sander']);
+    // cannot tell whether its reload has finished; filterByCategory waits for the reload itself)
+    await homePage.goto();
+    await homePage.filterByCategory('Sander');
+    await homePage.filterByCategory('Workbench');
+    await expect(homePage.productNames).toHaveText(['Sheet Sander', 'Belt Sander']);
 
     // 2. maximum handle all the way to the top
-    await andWaitForList(() => maxHandle.press('End'), (q) => q.between === 'price,1,200');
-    await expect(maxHandle).toHaveAttribute('aria-valuenow', '200');
-    await expect(names).toHaveCount(5);
+    await homePage.moveMaxPriceToTop();
+    await expect(homePage.maxPrice).toHaveAttribute('aria-valuenow', '200');
+    await expect(homePage.productNames).toHaveCount(5);
 
     // 3. most expensive first
-    await andWaitForList(
-      () => page.getByTestId('sort').selectOption({ label: 'Price (High - Low)' }),
-      (q) => q.sort === 'price,desc',
-    );
-    await expect(cards).toHaveText([
+    await homePage.sortBy('Price (High - Low)');
+    await expect(homePage.productCards).toHaveText([
       card('Workbench with Drawers', '$178.20'),
       card('Wooden Workbench', '$172.52'),
       card('Random Orbit Sander', '$100.79'),
@@ -266,12 +202,13 @@ test.describe('Session 2 homework · scenarios', () => {
       card('Sheet Sander', '$58.48'),
     ]);
 
-    // 4. minimum handle from 1 up to 101: PageUp moves it 20 at a time
-    await expect(minHandle).toHaveAttribute('aria-valuenow', '1');
-    for (const min of [21, 41, 61, 81, 101]) {
-      await andWaitForList(() => minHandle.press('PageUp'), (q) => q.between === `price,${min},200`);
-    }
-    await expect(minHandle).toHaveAttribute('aria-valuenow', '101');
-    await expect(cards).toHaveText([card('Workbench with Drawers', '$178.20'), card('Wooden Workbench', '$172.52')]);
+    // 4. minimum handle from 1 up to 101 (PageUp moves it 20 at a time)
+    await expect(homePage.minPrice).toHaveAttribute('aria-valuenow', '1');
+    await homePage.raiseMinPriceTo(101);
+    await expect(homePage.minPrice).toHaveAttribute('aria-valuenow', '101');
+    await expect(homePage.productCards).toHaveText([
+      card('Workbench with Drawers', '$178.20'),
+      card('Wooden Workbench', '$172.52'),
+    ]);
   });
 });

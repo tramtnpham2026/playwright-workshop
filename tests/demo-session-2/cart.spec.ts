@@ -15,7 +15,6 @@ test('adding a product updates the cart', async ({ page }) => {
   await page.getByTestId('add-to-cart').click();
 
   await expect(page.getByRole('alert')).toContainText('Product added'); // feedback shown
-  await page.pause();
   await expect(page.getByTestId('cart-quantity')).toHaveText('1'); // cart updated
   await page.getByTestId('nav-cart').click();
   await expect(page.getByTestId('product-title')).toHaveText(['Claw Hammer']);
