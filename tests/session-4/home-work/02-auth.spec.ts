@@ -4,9 +4,12 @@
 // Running with --project=chromium runs the setup project first.
 import { test, expect } from '../fixtures';
 import { test as apiTest } from '../api-fixtures';
+import { savedState } from './auth-state';
 
-const CUSTOMER_STATE = 'playwright/.auth/customer.json';
-const ADMIN_STATE = 'playwright/.auth/admin.json';
+// The saved sessions from auth.setup.ts (playwright/.auth/*.json). savedState() hands over the saved file and
+// only logs in again if it is older than 4 minutes: the token expires after 5 (see Q3 and auth-state.ts).
+const CUSTOMER_STATE = { storageState: async ({}, use: (file: string) => Promise<void>) => use(await savedState('customer')) };
+const ADMIN_STATE = { storageState: async ({}, use: (file: string) => Promise<void>) => use(await savedState('admin')) };
 // Names of the public demo accounts, as shown in the account menu.
 const CUSTOMER_NAME = 'Jane Doe';
 const ADMIN_NAME = 'John Doe';
@@ -18,7 +21,7 @@ const ADMIN_NAME = 'John Doe';
 // Then write one comment: why is `toHaveURL(/account/)` alone a weak check?
 // ---------------------------------------------------------------------------
 test.describe('Task 1: customer session', () => {
-  test.use({ storageState: CUSTOMER_STATE });
+  test.use(CUSTOMER_STATE);
 
   test('customer is logged in on /account', async ({ page }) => {
     await page.goto('/account');
@@ -41,7 +44,7 @@ test.describe('Task 1: customer session', () => {
 // Hint: an empty state is { cookies: [], origins: [] }.
 // ---------------------------------------------------------------------------
 test.describe('Task 2: logged in by default, logged out on demand', () => {
-  test.use({ storageState: CUSTOMER_STATE });
+  test.use(CUSTOMER_STATE);
 
   test('the rest of the block is logged in', async ({ page }) => {
     await page.goto('/account');
@@ -72,7 +75,7 @@ test.describe('Task 2: logged in by default, logged out on demand', () => {
 // assert exactly that, not just "something is not visible".
 // ---------------------------------------------------------------------------
 test.describe('Task 3: customer cannot see admin', () => {
-  test.use({ storageState: CUSTOMER_STATE });
+  test.use(CUSTOMER_STATE);
 
   test('customer is kept out of /admin/dashboard', async ({ page }) => {
     await page.goto('/admin/dashboard');
@@ -87,7 +90,7 @@ test.describe('Task 3: customer cannot see admin', () => {
 });
 
 test.describe('Task 3: admin can see admin', () => {
-  test.use({ storageState: ADMIN_STATE });
+  test.use(ADMIN_STATE);
 
   test('admin sees the dashboard', async ({ page }) => {
     await page.goto('/admin/dashboard');
@@ -108,8 +111,8 @@ test.describe('Task 3: admin can see admin', () => {
 // ---------------------------------------------------------------------------
 // newBrand (from ../api-fixtures) creates the brand through the admin API before the test and deletes it after.
 apiTest('admin and customer in the same test', async ({ browser, newBrand }) => {
-  const adminContext = await browser.newContext({ storageState: ADMIN_STATE });
-  const customerContext = await browser.newContext({ storageState: CUSTOMER_STATE });
+  const adminContext = await browser.newContext({ storageState: await savedState('admin') });
+  const customerContext = await browser.newContext({ storageState: await savedState('customer') });
 
   try {
     // Admin: the new brand is listed in the admin area.
@@ -149,7 +152,8 @@ apiTest('admin and customer in the same test', async ({ browser, newBrand }) => 
 //     loads storageState once? Name one way to handle it.
 // A3: Tests that run after the first 5 minutes get 401 and end up logged out, so they fail for no visible reason.
 //     Fix: log in again when the state is older than the token lifetime (or once per worker / per file),
-//     or refresh the token through the API in a fixture before it expires.
+//     or refresh the token through the API before it expires. I hit this in CI (the suite takes ~6 min, Task 4
+//     ran after 5 min and was logged out), so auth-state.ts now re-logs in through the API when the file is > 4 min old.
 //
 // Q4. Why is `playwright/.auth/` in .gitignore? Check that it really is, in this repo.
 // A4: The files hold live session tokens, which are the same as a password while they are valid, and they are
