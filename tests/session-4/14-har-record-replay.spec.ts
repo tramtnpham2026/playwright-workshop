@@ -5,12 +5,15 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
-  test('record real API calls to HAR file', async ({ page }) => {
+  test('record real API calls to HAR file', async ({ page }, testInfo) => {
     // Record all network activity to a HAR file.
     // This captures real requests and responses from the actual server.
 
     // Start recording HTTP activity.
-    await page.routeFromHAR('./tests/demo-session-4/hars/product-search.har', {
+    // CAUSE: shared state — this test re-wrote hars/product-search.har while the replay test (another worker)
+    // was reading it, so the replay failed in a full run. It now records into its own output folder; to refresh
+    // the committed HAR, copy the recorded file over hars/product-search.har.
+    await page.routeFromHAR(testInfo.outputPath('product-search.har'), {
       url: '**/api/**',
       update: true, // Update (re-record) the HAR file on this run.
     });
@@ -18,13 +21,19 @@ test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
     // Navigate and interact normally.
     // The browser makes real API calls, and Playwright records them to the HAR.
     await page.goto('/');
+    const names = page.getByTestId('product-name');
+    await expect(names.first()).toBeVisible(); // the home list is in before we search
 
     // Search for products - this API call is recorded.
     await page.getByPlaceholder(/search/i).fill('hammer');
     await page.keyboard.press('Enter');
 
     // Wait for results.
-    await expect(page.getByTestId('product-01M7PV27757X7R8SFJF3T3WXGW')).toBeVisible({ timeout: 10000 });
+    // CAUSE: wrong expected result — the old check waited for Combination Pliers (product-01M7PV…), a card from
+    // the HOME list, not a search result; it passed only when the search had not finished yet. Check the hammers.
+    await expect(page.getByText('Searched for: hammer')).toBeVisible();
+    await expect(names.first()).toContainText(/hammer/i);
+    await expect(names.filter({ hasNotText: /hammer/i })).toHaveCount(0);
 
     // The HAR file now contains the real request and response.
     // On the next run, we can replay from this HAR without calling the server.
@@ -35,7 +44,7 @@ test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
     // The page makes the same requests, but Playwright intercepts them
     // and responds with recorded data instead of calling the real server.
 
-    await page.routeFromHAR('./tests/demo-session-4/hars/product-search.har', {
+    await page.routeFromHAR('./tests/session-4/hars/product-search.har', {
       url: '**/api/**',
       update: false, // Replay from the existing HAR, don't update it.
     });
@@ -43,6 +52,8 @@ test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
     // Navigate normally.
     // The app makes API calls, but they're intercepted and answered from the HAR.
     await page.goto('/');
+    const names = page.getByTestId('product-name');
+    await expect(names.first()).toBeVisible();
 
     // Search for products.
     await page.getByPlaceholder(/search/i).fill('hammer');
@@ -50,7 +61,9 @@ test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
 
     // Results appear from the recorded HAR file, not the real server.
     // This is fast and doesn't depend on server availability.
-    await expect(page.getByTestId('product-01M7PV27757X7R8SFJF3T3WXGW')).toBeVisible();
+    await expect(page.getByText('Searched for: hammer')).toBeVisible();
+    await expect(names.first()).toContainText(/hammer/i);
+    await expect(names.filter({ hasNotText: /hammer/i })).toHaveCount(0);
   });
 
   test('HAR fallback: replay if available, otherwise live', async ({ page }) => {
@@ -59,7 +72,7 @@ test.describe('HAR: record and replay', { tag: '@session-4' }, () => {
     // A more practical approach: always use a specific HAR, and re-record when needed.
 
     try {
-      await page.routeFromHAR('./tests/demo-session-4/hars/fallback.har', {
+      await page.routeFromHAR('./tests/session-4/hars/fallback.har', {
         url: '**/api/**',
         update: false,
       });

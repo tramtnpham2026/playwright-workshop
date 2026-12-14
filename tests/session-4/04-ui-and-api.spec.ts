@@ -6,10 +6,15 @@ import { API_URL } from './support/env';
 
 test('UI: searching for "hammer" lists hammers', { tag: '@session-4' }, async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('search-query').fill('hammer');
-  await page.getByTestId('search-submit').click();
-
   const names = page.getByTestId('product-name');
+  // CAUSE: timing — under load the home page's own product list could arrive AFTER the search results and
+  // replace them; wait for the first list before searching, and for the search response after clicking.
+  await expect(names.first()).toBeVisible();
+  await page.getByTestId('search-query').fill('hammer');
+  const searched = page.waitForResponse((r) => r.url().endsWith('/api/products/search'));
+  await page.getByTestId('search-submit').click();
+  await searched;
+
   await expect(page.getByText('Searched for: hammer')).toBeVisible();
   await expect(names.first()).toBeVisible();
   await expect(names.filter({ hasNotText: /hammer/i })).toHaveCount(0);

@@ -8,7 +8,7 @@ test.describe('mocking the UI path only', { tag: '@session-4' }, () => {
     // Before navigating, tell Playwright to intercept requests matching a pattern
     // and respond with a mocked payload instead.
     await page.route('**/api/products*', (route) => {
-      route.abort('blockedbyclient');
+      return route.abort('blockedbyclient');
     });
 
     // Now navigate. The page will load, but API calls to fetch products will be blocked.
@@ -23,7 +23,7 @@ test.describe('mocking the UI path only', { tag: '@session-4' }, () => {
   test('mock a successful API response with custom data', async ({ page }) => {
     // Intercept the API request and respond with mock data.
     await page.route('**/api/products', (route) => {
-      route.fulfill({
+      return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
@@ -57,10 +57,10 @@ test.describe('mocking the UI path only', { tag: '@session-4' }, () => {
     await expect(page.getByText('Mock Product')).toBeVisible();
   });
 
-  test('test UI error handling with mocked error response', async ({ page }) => {
+  test('UI error handling with mocked error response', async ({ page }) => {
     // Mock an error response (500 Server Error).
     await page.route('**/api/products*', (route) => {
-      route.fulfill({
+      return route.fulfill({
         status: 500,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'Server error' }),
@@ -72,6 +72,9 @@ test.describe('mocking the UI path only', { tag: '@session-4' }, () => {
     // The UI should handle the error gracefully (show error message, empty state, etc.)
     // This tests only the UI's error handling, not the server's recovery.
     // Check for error message or empty state element.
+    // WHAT I SAW: no error message — the grey placeholder cards stay and no product is shown.
+    await expect(page.locator('.card.skeleton').first()).toBeVisible();
+    await expect(page.getByTestId('product-name')).toHaveCount(0);
   });
 
   test('mock without route matching - intercept all requests', async ({ page }) => {

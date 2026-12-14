@@ -3,7 +3,13 @@
 //   playwright/.auth/customer.json and playwright/.auth/admin.json
 // Running with --project=chromium runs the setup project first.
 import { test, expect } from '../fixtures';
-import { ADMIN, CUSTOMER } from '../support/env';
+import { test as apiTest } from '../api-fixtures';
+
+const CUSTOMER_STATE = 'playwright/.auth/customer.json';
+const ADMIN_STATE = 'playwright/.auth/admin.json';
+// Names of the public demo accounts, as shown in the account menu.
+const CUSTOMER_NAME = 'Jane Doe';
+const ADMIN_NAME = 'John Doe';
 
 // ---------------------------------------------------------------------------
 // Task 1 — Prove the session is really loaded.
@@ -12,10 +18,18 @@ import { ADMIN, CUSTOMER } from '../support/env';
 // Then write one comment: why is `toHaveURL(/account/)` alone a weak check?
 // ---------------------------------------------------------------------------
 test.describe('Task 1: customer session', () => {
-  test.use({ storageState: 'playwright/.auth/customer.json' });
+  test.use({ storageState: CUSTOMER_STATE });
 
-  test.fixme('customer is logged in on /account', async ({ page }) => {
-    // TODO
+  test('customer is logged in on /account', async ({ page }) => {
+    await page.goto('/account');
+
+    // toHaveURL(/account/) alone is weak: the URL is set the moment we call goto(), before the app has
+    // checked the token, and it says nothing about WHO is logged in (an admin state would pass too).
+    // The account page and the customer's own name in the menu prove the saved session was loaded.
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByTestId('page-title')).toHaveText('My account');
+    await expect(page.getByTestId('nav-menu')).toHaveText(CUSTOMER_NAME);
+    await expect(page.getByTestId('nav-sign-in')).toBeHidden();
   });
 });
 
@@ -27,10 +41,25 @@ test.describe('Task 1: customer session', () => {
 // Hint: an empty state is { cookies: [], origins: [] }.
 // ---------------------------------------------------------------------------
 test.describe('Task 2: logged in by default, logged out on demand', () => {
-  test.use({ storageState: 'playwright/.auth/customer.json' });
+  test.use({ storageState: CUSTOMER_STATE });
 
-  test.fixme('anonymous visitor is sent to the login page', async ({ page }) => {
-    // TODO: override storageState for this test (test.use inside a nested describe)
+  test('the rest of the block is logged in', async ({ page }) => {
+    await page.goto('/account');
+
+    await expect(page.getByTestId('nav-menu')).toHaveText(CUSTOMER_NAME);
+  });
+
+  test.describe('logged out', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('anonymous visitor is sent to the login page', async ({ page }) => {
+      await page.goto('/account');
+
+      await expect(page).toHaveURL(/\/auth\/login$/);
+      await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+      await expect(page.getByTestId('nav-sign-in')).toBeVisible();
+      await expect(page.getByTestId('nav-menu')).toBeHidden();
+    });
   });
 });
 
@@ -43,18 +72,30 @@ test.describe('Task 2: logged in by default, logged out on demand', () => {
 // assert exactly that, not just "something is not visible".
 // ---------------------------------------------------------------------------
 test.describe('Task 3: customer cannot see admin', () => {
-  test.use({ storageState: 'playwright/.auth/customer.json' });
+  test.use({ storageState: CUSTOMER_STATE });
 
-  test.fixme('customer is kept out of /admin/dashboard', async ({ page }) => {
-    // TODO
+  test('customer is kept out of /admin/dashboard', async ({ page }) => {
+    await page.goto('/admin/dashboard');
+
+    // WHAT I SAW: the customer is redirected to the login page, but stays logged in
+    // (the menu still shows their name). No error message is shown.
+    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+    await expect(page.getByTestId('nav-menu')).toHaveText(CUSTOMER_NAME);
+    await expect(page.getByRole('heading', { name: 'Sales over the years' })).toBeHidden();
   });
 });
 
 test.describe('Task 3: admin can see admin', () => {
-  test.use({ storageState: 'playwright/.auth/admin.json' });
+  test.use({ storageState: ADMIN_STATE });
 
-  test.fixme('admin sees the dashboard', async ({ page }) => {
-    // TODO
+  test('admin sees the dashboard', async ({ page }) => {
+    await page.goto('/admin/dashboard');
+
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+    await expect(page.getByRole('heading', { name: 'Sales over the years' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest orders' })).toBeVisible();
+    await expect(page.getByTestId('nav-menu')).toHaveText(ADMIN_NAME);
   });
 });
 
@@ -65,8 +106,30 @@ test.describe('Task 3: admin can see admin', () => {
 // the customer context must not be able to open /admin/brands.
 // Close both contexts at the end (or use a try/finally).
 // ---------------------------------------------------------------------------
-test.fixme('admin and customer in the same test', async ({ browser }) => {
-  // TODO
+// newBrand (from ../api-fixtures) creates the brand through the admin API before the test and deletes it after.
+apiTest('admin and customer in the same test', async ({ browser, newBrand }) => {
+  const adminContext = await browser.newContext({ storageState: ADMIN_STATE });
+  const customerContext = await browser.newContext({ storageState: CUSTOMER_STATE });
+
+  try {
+    // Admin: the new brand is listed in the admin area.
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto('/admin/brands');
+    await expect(adminPage.getByTestId('page-title')).toHaveText('Brands');
+    await adminPage.getByTestId('brand-search-query').fill(newBrand.name);
+    await adminPage.getByTestId('brand-search-submit').click();
+    await expect(adminPage.getByRole('row').filter({ hasText: newBrand.name })).toContainText(newBrand.slug);
+
+    // Customer: the same page is not available, they are sent to the login page.
+    const customerPage = await customerContext.newPage();
+    await customerPage.goto('/admin/brands');
+    await expect(customerPage).toHaveURL(/\/auth\/login$/);
+    await expect(customerPage.getByTestId('nav-menu')).toHaveText(CUSTOMER_NAME);
+    await expect(customerPage.getByRole('cell', { name: newBrand.name })).toBeHidden();
+  } finally {
+    await adminContext.close();
+    await customerContext.close();
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -74,18 +137,21 @@ test.fixme('admin and customer in the same test', async ({ browser }) => {
 //
 // Q1. What exactly does storageState contain, and what does it NOT contain
 //     (think: sessionStorage)?
-// A1:
+// A1: Cookies and the localStorage of each origin (and IndexedDB if you ask for it). It does NOT contain
+//     sessionStorage, in-memory app state or HTTP auth headers. An app that keeps its token in sessionStorage
+//     starts logged out even with a saved state.
 //
 // Q2. Why must the setup test wait for `toHaveURL(...)` BEFORE calling storageState()?
-// A2:
+// A2: Clicking Login only sends the request. The token is written to storage when the response comes back and
+//     the app redirects. Saving earlier writes a file without the token, and every test then starts logged out.
 //
 // Q3. The Toolshop token expires after 5 minutes. What happens to a 20-minute suite that
 //     loads storageState once? Name one way to handle it.
-// A3:
+// A3: Tests that run after the first 5 minutes get 401 and end up logged out, so they fail for no visible reason.
+//     Fix: log in again when the state is older than the token lifetime (or once per worker / per file),
+//     or refresh the token through the API in a fixture before it expires.
 //
 // Q4. Why is `playwright/.auth/` in .gitignore? Check that it really is, in this repo.
-// A4:
+// A4: The files hold live session tokens, which are the same as a password while they are valid, and they are
+//     regenerated by the setup project on every run. Checked: .gitignore line 6 is `playwright/.auth/`.
 // ---------------------------------------------------------------------------
-void ADMIN;
-void CUSTOMER;
-void expect;
