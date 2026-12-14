@@ -8,3 +8,4 @@ playwright/.auth/
 .env.*
 !.env.example
 .DS_Store
+tests/demo-session-4/hars/
