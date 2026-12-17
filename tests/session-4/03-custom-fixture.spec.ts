@@ -9,11 +9,10 @@ test('customer can log in', { tag: '@session-4' }, async ({ loginPage, page }) =
   await expect(page).toHaveURL(/account/);
 });
 
-test('search shows only matching products', { tag: '@session-4' }, async ({ productPage }) => {
+test('category filter shows only matching products', { tag: '@session-4' }, async ({ productPage }) => {
   await productPage.goto();
-  await productPage.search('hammer');
+  await productPage.filterByCategory('Hammer');
 
-  await expect(productPage.page.getByText('Searched for: hammer')).toBeVisible();
   await expect(productPage.productNames.first()).toBeVisible();
   await expect(productPage.productNames.filter({ hasNotText: /hammer/i })).toHaveCount(0);
 });

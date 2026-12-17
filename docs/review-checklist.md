@@ -29,12 +29,26 @@ How to comment: be specific, point to the line, and suggest the fix. One thing t
 
 ## Session 3 — Structure and isolation
 
-_Added in Session 3._
+- [ ] Locators live in page objects; tests read like the manual test case
+- [ ] Page-object methods are named after what the user does; assertions stay in the tests
+- [ ] Shared parts of the page (header, menus) are one component, not copied into every page object
+- [ ] A test that changes server data uses its own fresh account or data, never a shared demo account
+- [ ] Data-driven tests: each row has a clear name, and one failing row doesn't hide the others
 
 ## Session 4 — Fixtures, auth and mocking
 
-_Added in Session 4._
+- [ ] Repeated setup is a fixture, not copied `beforeEach` code; cleanup comes after `use()`
+- [ ] Login happens once (setup project + `storageState`), not in every test
+- [ ] Mocks change only what the test is about, and the test asserts what the UI does with it
+- [ ] A mocked test doesn't claim to test the real backend
 
 ## Session 5 — API tests
 
-_Added in Session 5._
+- [ ] Every request checks the status **and** the body (`toBeOK()` or the exact status, then the fields that matter)
+- [ ] Body checks use `toMatchObject` / `expect.any()` for the contract — not `toEqual` on the whole response, and not `JSON.stringify(body).toContain(…)`
+- [ ] Negative cases cover missing and invalid input, no token (401) and the wrong role (403)
+- [ ] Every test creates its own data with unique names and deletes it, even when the test fails (a fixture)
+- [ ] No test changes or deletes data it didn't create
+- [ ] **Secrets and auth:** no tokens, passwords or `.env` files committed; credentials come from `support/env.ts` / environment variables
+- [ ] **Secrets and auth:** no wrong-password tests against shared accounts (they lock after 3 attempts)
+- [ ] Long flows use `test.step`, so the report shows which step failed

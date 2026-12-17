@@ -17,8 +17,8 @@ base.describe('with beforeEach / afterEach', { tag: '@session-4' }, () => {
     console.log('  afterEach: cleanup (a separate hook to remember)');
   });
 
-  base('search for pliers', async () => {
-    await productPage.search('pliers');
+  base('filter by pliers', async () => {
+    await productPage.filterByCategory('Pliers');
     await expect(productPage.productNames.filter({ hasText: /pliers/i }).first()).toBeVisible();
   });
 
@@ -41,9 +41,9 @@ const test = base.extend<{ productPage: ProductPage }>({
 });
 
 test.describe('with a fixture', { tag: '@session-4' }, () => {
-  test('search for pliers', async ({ productPage }) => {
+  test('filter by pliers', async ({ productPage }) => {
     // The parameter list says what this test needs.
-    await productPage.search('pliers');
+    await productPage.filterByCategory('Pliers');
     await expect(productPage.productNames.filter({ hasText: /pliers/i }).first()).toBeVisible();
   });
 

@@ -4,25 +4,27 @@
 import { test, expect } from '@playwright/test';
 import { API_URL } from './support/env';
 
-test('UI: searching for "hammer" lists hammers', { tag: '@session-4' }, async ({ page }) => {
+test('UI: the Hammer category lists only hammers', { tag: '@session-4' }, async ({ page }) => {
   await page.goto('/');
-  const names = page.getByTestId('product-name');
-  // CAUSE: timing — under load the home page's own product list could arrive AFTER the search results and
-  // replace them; wait for the first list before searching, and for the search response after clicking.
-  await expect(names.first()).toBeVisible();
-  await page.getByTestId('search-query').fill('hammer');
-  const searched = page.waitForResponse((r) => r.url().endsWith('/api/products/search'));
-  await page.getByTestId('search-submit').click();
-  await searched;
+  await page.getByLabel('Hammer', { exact: true }).check();
 
-  await expect(page.getByText('Searched for: hammer')).toBeVisible();
+  const names = page.getByTestId('product-name');
   await expect(names.first()).toBeVisible();
+  // Retries until the filtered list has replaced the full one.
   await expect(names.filter({ hasNotText: /hammer/i })).toHaveCount(0);
 });
 
-test('API: /products/search returns hammers', { tag: '@session-4' }, async ({ request }) => {
+test('API: /products?by_category returns only hammers', { tag: '@session-4' }, async ({ request }) => {
   // The config's baseURL is the web app, so the API is called by its full URL.
-  const res = await request.get(`${API_URL}/products/search`, { params: { q: 'hammer' } });
+  // Category ids change when the data is reset, so look the id up by name first.
+  const tree = await request.get(`${API_URL}/categories/tree`);
+  await expect(tree).toBeOK();
+  type Category = { id: string; name: string; sub_categories: Category[] };
+  const categories: Category[] = await tree.json();
+  const hammer = categories.flatMap((c) => c.sub_categories).find((c) => c.name === 'Hammer');
+  expect(hammer, 'Hammer category').toBeDefined();
+
+  const res = await request.get(`${API_URL}/products`, { params: { by_category: hammer!.id } });
   await expect(res).toBeOK();
 
   const body = await res.json();
