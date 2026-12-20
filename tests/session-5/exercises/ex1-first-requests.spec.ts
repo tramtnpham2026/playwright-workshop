@@ -3,14 +3,42 @@
 import { test, expect } from '../fixtures';
 import { API_URL } from '../../session-4/support/env';
 
-test.fixme('GET /categories/tree returns a non-empty list of categories', async ({ request }) => {
-  // TODO: send the request, assert status, content-type, and that each item has a name and a slug
-  const res = await request.get(`${API_URL}/categories/tree`);
-  expect(res).toBeTruthy();
+type Category = { id: string; name: string; slug: string; sub_categories: Category[] };
+type Product = { id: string; name: string; price: number };
+type ProductPage = { data: Product[] };
+
+test('GET /categories/tree returns a non-empty list of categories', async ({ request }) => {
+  const res = await request.get<Category[]>(`${API_URL}/categories/tree`);
+
+  await expect(res).toBeOK();
+  expect(res.headers()['content-type']).toContain('application/json');
+
+  const categories = await res.json();
+  expect(categories.length).toBeGreaterThan(0);
+  // Every top-level category, and every sub-category under it, has a name and a slug.
+  const all = categories.flatMap((c) => [c, ...c.sub_categories]);
+  for (const category of all) {
+    expect(category, `category ${category.id}`).toMatchObject({
+      name: expect.any(String),
+      slug: expect.any(String),
+    });
+    expect(category.name).not.toBe('');
+    expect(category.slug).not.toBe('');
+  }
 });
 
-test.fixme('GET /products/{id} returns that product', async ({ request }) => {
-  // TODO: take the id of the first product from GET /products, then fetch it by id.
-  //       Assert the id and name match, and the price is a number (expect.any(Number)).
-  expect(request).toBeTruthy();
+test('GET /products/{id} returns that product', async ({ request }) => {
+  // Don't hard-code an id: ids change when the data is reset. Take the first one from the list.
+  const list = await request.get<ProductPage>(`${API_URL}/products`);
+  await expect(list).toBeOK();
+  const first = (await list.json()).data[0];
+  expect(first, 'the product list is not empty').toBeDefined();
+
+  const res = await request.get<Product>(`${API_URL}/products/${first.id}`);
+  await expect(res).toBeOK();
+  expect(await res.json()).toMatchObject({
+    id: first.id,
+    name: first.name,
+    price: expect.any(Number),
+  });
 });
