@@ -28,10 +28,9 @@ test('adding a product updates the cart', async ({ page }) => {
   await expect(page.getByTestId('add-to-cart')).toBeVisible();
 });
 
-test('searching for pliers shows pliers', async ({ page }) => {
+test('filtering by Pliers shows pliers', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('Search').fill('pliers');
-  await page.getByPlaceholder('Search').press('Enter'); // ← key action
+  await page.getByLabel('Pliers', { exact: true }).check(); // ← key action
 
   await expect(page.getByTestId('product-name').first()).toContainText(/pliers/i);
 });
