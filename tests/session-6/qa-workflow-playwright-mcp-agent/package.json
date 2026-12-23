@@ -1,0 +1,27 @@
+{
+  "name": "agentic-ai-qa-workflow",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test --project=toolshop-regression --project=toolshop-regression-firefox --project=toolshop-integration --project=toolshop-integration-firefox --grep-invert @quarantine",
+    "test:toolshop": "playwright test --project=toolshop-regression --project=toolshop-integration --grep-invert @quarantine",
+    "test:toolshop:firefox": "playwright test --project=toolshop-regression-firefox --project=toolshop-integration-firefox --grep-invert @quarantine",
+    "test:toolshop:smoke": "playwright test --project=toolshop-regression --grep @smoke",
+    "test:foundation": "playwright test --project=foundation",
+    "test:unit": "playwright test --project=unit",
+    "lint:tags": "playwright test --project=unit --grep \"tag lint\"",
+    "typecheck": "tsc --noEmit",
+    "preflight": "npm run typecheck && npm run test:unit && npm run test:foundation",
+    "ci:preflight": "npm run preflight"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  }
+}
