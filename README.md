@@ -52,6 +52,7 @@ playwright-workshop/
     session-1/             in-class exercises (ex1–ex4) and homework for Session 1
     session-2/             broken suite (ex1–ex2), ex3, and homework for Session 2
     session-3/             shop suite (ex1), page objects (ex2), data-driven (ex3)
+    session-6/             agentic QA workflow (planner, generator, healer) and homework for Session 6
   pages/                   page objects (from Session 3)
   homework/session-N/      homework brief for each session: test cases + scoring
   prework/                 TypeScript exercises + auto-grader
@@ -109,7 +110,7 @@ Fell behind? Ask the instructor — reference solutions are shared after the exe
 
 ## Homework and grading
 
-- Homework for session *N* is in `homework/session-N/`. Submit it as a **pull request from branch `hw/sN`** in your copy of this repo, **48 hours before the next session**.
+- Homework for session *N* is in `homework/session-N/`. Submit it as a **pull request from branch `hw/sN`** in your copy of this repo, **48 hours before the next session**. Session 6 is the exception: its brief is in [`tests/session-6/homework/`](tests/session-6/homework/README.md), and your instructor sets the due date.
 - Run `npm run selfcheck` first: it compiles, lints (missing `await`, hard waits, `test.only`…), scans and runs your tests in random order.
 - Grading: automatic checks → a run against a fresh Toolshop → AI review against the session rubric with file:line evidence → **instructor approval**. Feedback arrives as a comment on your pull request within 24 hours of the deadline.
 - Don't change `playwright.config.ts` retries or timeouts to make tests pass — the grader compares it with the course template.
@@ -120,3 +121,79 @@ Fell behind? Ask the instructor — reference solutions are shared after the exe
 - Every action and assertion needs `await`.
 - No `page.waitForTimeout()` — wait for a condition instead.
 - [playwright.dev](https://playwright.dev) is the reference. Many online tutorials show outdated APIs.
+
+## Session 6 demo: generate the SCRUM-101 tests with agents
+
+The `toolshop-playwright-framework` skill has a **generate-only** mode for the demo. The planner and generator agents write a test plan and two spec files on the branch you have checked out, then stop. This mode does not commit, push, run the generated tests or place an order.
+
+### Set up (once per clone)
+
+```bash
+cd tests/session-6/qa-workflow-playwright-mcp-agent
+npm ci
+npx playwright install chromium
+cp -n .env.example .env
+```
+
+Then set `BASE_URL=http://45.77.169.70:4200` in the new `.env`. The customer accounts can stay empty: the demo uses guest checkout.
+
+### Run the demo
+
+1. Start Claude Code **from the framework folder**. From the repo root it does not load this folder's agents and `.mcp.json`.
+
+   ```bash
+   cd tests/session-6/qa-workflow-playwright-mcp-agent
+   claude
+   ```
+
+2. Approve the `playwright-test` MCP server when asked. If there is no prompt, type `/mcp` and approve it there.
+3. Check that `/mcp` shows `playwright-test` as connected, and that `/agents` lists `playwright-test-planner` and `playwright-test-generator`.
+4. Start clean, so that the agents create everything live (run this in another terminal, from the same folder). It deletes the current plan and specs; copy them first if you have changes to keep.
+
+   ```bash
+   rm -f specs/toolshop-checkout-demo-test-plan.md \
+     products/toolshop/specs/regression/cart/add-to-cart-demo.spec.ts \
+     products/toolshop/specs/integration/orders/guest-checkout-demo.spec.ts
+   ```
+
+   To skip the planner and only show the generator, keep the test plan: the skill reuses it. Delete only these files, not the whole `products/toolshop` folder, which holds the framework.
+
+5. Paste this prompt:
+
+   ```
+   Use the toolshop-playwright-framework skill to run the SCRUM-101 demo workflow in generate-only mode on the current branch.
+   ```
+
+### What you get
+
+| File | Covers |
+|---|---|
+| `specs/toolshop-checkout-demo-test-plan.md` | The happy-path test plan |
+| `products/toolshop/specs/regression/cart/add-to-cart-demo.spec.ts` | AC1: add a product to the cart |
+| `products/toolshop/specs/integration/orders/guest-checkout-demo.spec.ts` | AC2: guest checkout and billing address; AC3: payment and invoice |
+
+Claude also runs the typecheck and the unit tests, which do not touch the app. To run the generated tests on Chromium (**this places one real order on the shared Toolshop**):
+
+```bash
+npm run test:toolshop
+```
+
+### Go back to the committed versions
+
+This overwrites what the agents generated:
+
+```bash
+git restore specs/toolshop-checkout-demo-test-plan.md \
+  products/toolshop/specs/regression/cart/add-to-cart-demo.spec.ts \
+  products/toolshop/specs/integration/orders/guest-checkout-demo.spec.ts
+```
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| The workflow stops: `playwright-test` is pending approval or not connected | Approve or reconnect it with `/mcp`, in a session started from the framework folder |
+| The planner or generator agent is missing | Exit, `cd` to the framework folder and start `claude` again |
+| `Missing environment key BASE_URL` | Set `BASE_URL` in `.env` |
+| `Cannot find module './toolshop/projects'` | The framework files are missing: run `git restore products/toolshop` |
+| `tag lint` fails before generating | Expected when both specs are deleted; it should pass once they are generated |

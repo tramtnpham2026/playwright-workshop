@@ -3,14 +3,14 @@
 // there, and the custom productPage fixture is added on top of them.
 import { test, expect } from './fixtures';
 
-test('search', { tag: '@session-4' }, async ({ productPage }) => {
+test('filter by category', { tag: '@session-4' }, async ({ productPage }) => {
   //                    ^^^^^^^^^^^
   // You ask for 'productPage' by name. Playwright builds it from the 'page' fixture
   // before the test and cleans both up after.
   await productPage.goto();
-  await productPage.search('hammer');
+  await productPage.filterByCategory('Hammer');
 
-  await expect(productPage.page.getByText('Searched for: hammer')).toBeVisible();
+  await expect(productPage.page.getByLabel('Hammer', { exact: true })).toBeChecked();
   await expect(productPage.productNames.first()).toBeVisible();
 });
 

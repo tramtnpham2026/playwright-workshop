@@ -17,11 +17,11 @@ test.describe('already logged in (via storageState)', { tag: '@session-4' }, () 
     expect(storage).toBeTruthy();
   });
 
-  test('customer can search products', async ({ productPage }) => {
+  test('customer can filter products', async ({ productPage }) => {
     // productPage fixture uses `page`, which is already logged in.
     // Test runs the same as if the customer had logged in through the UI.
     await productPage.goto();
-    await productPage.search('hammer');
+    await productPage.filterByCategory('Hammer');
     await expect(productPage.productNames.first()).toBeVisible();
   });
 
