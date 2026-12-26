@@ -93,7 +93,7 @@ test('a page index exports page classes only, under camelCase aliases', () => {
   const indexes = all.filter((f) => /^products\/[^/]+\/pages\/[^/]+\.index\.ts$/.test(f.rel));
   expect(indexes.length).toBeGreaterThan(0);
   for (const index of indexes) {
-    const lines = index.text.split('\n').filter((l) => /^export /.test(l));
+    const lines = index.text.split(/\r?\n/).filter((l) => /^export /.test(l));
     for (const line of lines) expect(line, index.rel).toMatch(/^export \{ [A-Z]\w*Page as [a-z]\w*Page \} from '\.\/[\w-]+\.page';$/);
   }
 });

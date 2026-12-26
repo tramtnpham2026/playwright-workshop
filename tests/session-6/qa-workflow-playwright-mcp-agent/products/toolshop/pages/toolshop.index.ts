@@ -6,3 +6,4 @@ export { SignInStepPage as signInStepPage } from './sign-in-step.page';
 export { GuestStepPage as guestStepPage } from './guest-step.page';
 export { BillingAddressPage as billingAddressPage } from './billing-address.page';
 export { PaymentPage as paymentPage } from './payment.page';
+export { InvoicesPage as invoicesPage } from './invoices.page';

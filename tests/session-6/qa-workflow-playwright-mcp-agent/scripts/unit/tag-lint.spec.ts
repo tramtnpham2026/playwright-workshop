@@ -1,6 +1,7 @@
 // npm run lint:tags — every scenario test of every product carries the tags and annotations of
 // specs/FRAMEWORK-GUIDE.md §13.3. Lists the tests (runs nothing) and checks each one.
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { PRODUCTS } from '../../products';
 import { lintTest, tagRulesFor } from '../../shared/config/tags.config';
@@ -19,7 +20,8 @@ test('tag lint: every scenario test has its tags and jira/ac/tc annotations', ({
   test.skip(!projects.every((p) => configured.has(p.name)), 'the running config does not define the product projects');
   // List with the same config file this run uses (playwright.config.ts here, playwright.toolshop.config.ts in the course repo).
   const config = testInfo.config.configFile ? ['--config', testInfo.config.configFile] : [];
-  const output = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...config, ...projects.flatMap((p) => ['--project', p.name])], {
+  // node + the Playwright CLI instead of npx: on Windows npx is npx.cmd, which execFileSync cannot start.
+  const output = execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'playwright', 'cli.js'), 'test', '--list', '--reporter=json', ...config, ...projects.flatMap((p) => ['--project', p.name])], {
     cwd: ROOT,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
