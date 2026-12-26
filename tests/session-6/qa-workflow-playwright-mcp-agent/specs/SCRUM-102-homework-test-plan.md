@@ -12,6 +12,7 @@
   - Known Issue 2 ("Unknown error" for Buy Now Pay Later): it only happens in a window of under 300 ms (report of 2026-12-19), so it cannot be reproduced reliably. Manual only.
   - The "already logged in" state when the customer signed in **before** opening the cart (AC3, last line): there is no login page object yet, and the homework table does not ask for it. Named as a gap in the coverage table.
   - Load and security testing: forbidden on the shared host.
+  - Firefox: the homework runs on Chromium only.
 - Orders: only the two AC6 scenarios (7.1, 7.2) place an order. Every other scenario stops before the second "Confirm".
 
 ## Test data

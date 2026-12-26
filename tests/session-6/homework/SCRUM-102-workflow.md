@@ -3,6 +3,7 @@
 **Author:** Tram Thi Nhu Pham
 **Tool and model:** Claude Code, Claude Opus 5.5 (`claude-opus-5-5`)
 **Goal:** At the end, `products/toolshop/specs/` holds seven `@SCRUM-102` spec files that cover every AC of SCRUM-102, generated from `specs/SCRUM-102-homework-test-plan.md`, green on `toolshop-regression` with `--repeat-each=3`, and with every gap or defect named.
+**Browser:** Chromium only (`toolshop-regression`, `toolshop-integration`). Firefox is out of scope for this homework.
 **User story:** `.github/agents/user-stories/SCRUM-102-toolshop-checkout-story.md`
 
 All paths are relative to `tests/session-6/qa-workflow-playwright-mcp-agent`.
@@ -14,7 +15,7 @@ Check each item. If one fails, fix it as written here or stop. Never start step 
 | # | Must be true | Check | If not |
 |---|---|---|---|
 | 1 | You are on branch `hw/s6`, not `main` | `git branch --show-current` | `git checkout -b hw/s6` (or `git checkout hw/s6`) |
-| 2 | Dependencies and both browsers are installed | `ls node_modules/@playwright/test` and `npm run test:foundation` | `npm install` and `npx playwright install chromium firefox` |
+| 2 | Dependencies and Chromium are installed | `ls node_modules/@playwright/test` and `npm run test:foundation` | `npm install` and `npx playwright install chromium` |
 | 3 | `.env` exists with `BASE_URL` and the six `TEST_TOOLSHOP_CUSTOMER{1,2}_{EMAIL,PASSWORD,NAME}` keys. `_NAME` is the greeting name: Jane Doe, Jack Howe | `grep -c TEST_TOOLSHOP .env` gives 6 | Copy `.env.example` and fill in the public demo values from the user story. Never commit `.env` |
 | 4 | The baseline is green before you change anything | `npm run preflight` | Stop. Report the failing check and its error. Fix it only if the cause is the machine, not the framework design, and note the fix in the run log |
 | 5 | The agent tool was started **from this folder**, so it loads `.claude/agents/` and `.mcp.json` | Claude Code: `/mcp` shows `playwright-test` connected, `/agents` lists planner, generator and healer. Copilot: the Agent dropdown lists the three agents | Restart the tool from this folder and approve the server. Do not go on without the planner and generator |
@@ -288,7 +289,7 @@ a test marked test.fail(), or a check that is weaker than the story. Do not inve
 
 Business rules: BR1 → 3.2, 4.4, 7.1 · BR2 → 2.4 · BR3 → 1.5 · BR4 → 2.1, 2.2 · BR5 → 5.3, 5.4 · BR6 → 6.1, 6.3–6.5 · BR7 → 7.1, 7.2 · BR8 → 1.4.
 
-Firefox: not run on this machine (see run log, run 6).
+Browser: Chromium only, as agreed for this homework. Firefox is out of scope.
 
 ---
 
@@ -303,7 +304,7 @@ Firefox: not run on this machine (see run log, run 6).
 | 3 | 3–5, AC3, AC3a, AC4 | The DEF-01 test was written with `toBeEnabled({ timeout: 5_000 })`, a bare number, which the guardrails forbid. The unit checks do not catch it; review did | Step 3 prompt: "Timeouts only as Wait.* constants, also inside test.fail() tests"; step 3 "done when" grep includes `timeout: [0-9]` | Yes: `Wait.SHORT` |
 | 4 | 3–5, AC5, AC6 | 7/7 and 2/2 passed. AC6 ran once on Chromium: **2 orders placed** | – | No |
 | 5 | Review | TC-5.2 passed but only checked that Street, City and State were "not empty": any value, even a wrong one, would pass (see Review) | Step 3 prompt: "when the value comes from somewhere you can read, assert that exact value" | Yes: TC-5.2 now compares with the lookup response |
-| 6 | 5 (Firefox) | All Firefox tests failed with `browserType.launch: Host system is missing dependencies! gkcodecs.dll`. The SCRUM-101 demo spec fails the same way, so it is the machine, not the tests | Step 5 stop rule: a browser that does not start is reported, never healed | No (Firefox results are missing) |
+| 6 | 5 (Firefox) | A first Firefox run failed with `browserType.launch: Host system is missing dependencies! gkcodecs.dll` (the SCRUM-101 demo spec too, so it was the machine). The homework only needs Chromium | Scope set to Chromium only (header and "Before you run"). Step 5 stop rule: a browser that does not start is reported, never healed | No |
 | 7 | Check your work | `npm run selfcheck -- --no-run` (repo root): "Scans" and "List tests" fail. Scans flags `test.only` inside `qa-workflow-playwright-mcp-agent/node_modules/playwright/types/test.d.ts` and old `skip`s in sessions 2 and 5. "List tests" fails with "Requiring @playwright/test second time": the root config also loads this folder, which has its own `node_modules`. Both come from the folder's own install, not from the SCRUM-102 files | None possible in the workflow; reported in the PR | No |
 | 7 | Check your work | ESLint warnings in my files: missing blank lines between `test.step` blocks in `payment.spec.ts`; "no assertions" on tests whose assertions are in `checkout.expect…` and `expectFieldRejected` (false positives) | – | Yes: blank lines added |
 
@@ -313,7 +314,6 @@ Firefox: not run on this machine (see run log, run 6).
 npm run preflight                                                    → typecheck ok, unit 22 passed, foundation 1 passed
 npx playwright test --project=toolshop-regression --grep @SCRUM-102 --repeat-each=3   → 81 passed (1.2m)
 npx playwright test --project=toolshop-integration --grep @SCRUM-102                  → 2 passed (12.0s), 2 orders
-npx playwright test --project=toolshop-regression-firefox --grep @SCRUM-102           → not run: gkcodecs.dll missing on this host
 npm run selfcheck -- --no-run (repo root)                                             → TypeScript PASS, Lint PASS (warnings), Scans FAIL, List tests FAIL (see run 7)
 ```
 
